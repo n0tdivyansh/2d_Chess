@@ -783,11 +783,13 @@ int main() {
     
     // Load font
     sf::Font font;
-    if (!font.openFromFile("/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf")) {
-        // Try alternative font paths
-        if (!font.openFromFile("/usr/share/fonts/gsfonts/C059-Roman.otf")) {
-            // Use default font if loading fails
-            return -1;
+    if (!font.openFromFile("C:/Windows/Fonts/arial.ttf")) {
+        // Try alternative Windows font paths
+        if (!font.openFromFile("C:/Windows/Fonts/calibri.ttf")) {
+            if (!font.openFromFile("C:/Windows/Fonts/segoeui.ttf")) {
+                std::cout << "Error: Could not load any system font\n";
+                return -1;
+            }
         }
     }
     
