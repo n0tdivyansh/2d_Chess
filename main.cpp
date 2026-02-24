@@ -472,10 +472,12 @@ struct GameState {
   std::vector<Position> legalMoves;
   GameStatus status;
   PieceColor winner; // Only valid if status is CHECKMATE
+  bool waitingForPromotion;
+  Position promotionPos;
 
   GameState()
       : currentTurn(PieceColor::WHITE), status(GameStatus::PLAYING),
-        winner(PieceColor::NONE) {}
+        winner(PieceColor::NONE), waitingForPromotion(false) {}
 
   void reset() {
     currentTurn = PieceColor::WHITE;
@@ -483,6 +485,8 @@ struct GameState {
     legalMoves.clear();
     status = GameStatus::PLAYING;
     winner = PieceColor::NONE;
+    waitingForPromotion = false;
+    promotionPos = Position();
     initializeBoard();
   }
 
@@ -532,6 +536,18 @@ struct GameState {
     board[to.row][to.col].hasMoved = true;
     board[selectedPiece.row][selectedPiece.col] = Piece();
 
+    // Pawn promotion — pause for user choice
+    if (board[to.row][to.col].type == PieceType::PAWN) {
+      if ((board[to.row][to.col].color == PieceColor::WHITE && to.row == 0) ||
+          (board[to.row][to.col].color == PieceColor::BLACK && to.row == 7)) {
+        waitingForPromotion = true;
+        promotionPos = to;
+        selectedPiece = Position();
+        legalMoves.clear();
+        return; // Don't switch turns yet
+      }
+    }
+
     // Switch turn
     currentTurn = (currentTurn == PieceColor::WHITE) ? PieceColor::BLACK
                                                      : PieceColor::WHITE;
@@ -541,6 +557,22 @@ struct GameState {
     legalMoves.clear();
 
     // Update game status (check for checkmate/stalemate)
+    updateGameStatus();
+  }
+
+  void completePromotion(PieceType chosenType) {
+    if (!waitingForPromotion)
+      return;
+
+    board[promotionPos.row][promotionPos.col].type = chosenType;
+    waitingForPromotion = false;
+    promotionPos = Position();
+
+    // Now switch turn
+    currentTurn = (currentTurn == PieceColor::WHITE) ? PieceColor::BLACK
+                                                     : PieceColor::WHITE;
+
+    // Update game status
     updateGameStatus();
   }
 };
@@ -805,6 +837,118 @@ void drawSidebar(sf::RenderWindow &window, sf::Font &font,
   window.draw(exitText);
 }
 
+// Promotion piece options
+const PieceType PROMOTION_CHOICES[] = {PieceType::QUEEN, PieceType::ROOK,
+                                       PieceType::BISHOP, PieceType::KNIGHT};
+const char PROMOTION_LABELS[] = {'Q', 'R', 'B', 'N'};
+const float PROMO_BTN_SIZE = 70.0f;
+const float PROMO_SPACING = 10.0f;
+
+// Draw promotion picker overlay
+void drawPromotionPicker(sf::RenderWindow &window, sf::Font &font,
+                         const GameState &game) {
+  if (!game.waitingForPromotion)
+    return;
+
+  // Semi-transparent backdrop over the whole window
+  sf::RectangleShape backdrop(sf::Vector2f(WINDOW_WIDTH, WINDOW_HEIGHT));
+  backdrop.setFillColor(sf::Color(0, 0, 0, 120));
+  window.draw(backdrop);
+
+  // Panel background centered on the board
+  float totalWidth = 4 * PROMO_BTN_SIZE + 3 * PROMO_SPACING + 40;
+  float panelHeight = PROMO_BTN_SIZE + 60;
+  float boardCenterX = BOARD_OFFSET_X + (TILE_SIZE * BOARD_SIZE) / 2;
+  float boardCenterY = BOARD_OFFSET_Y + (TILE_SIZE * BOARD_SIZE) / 2;
+
+  sf::RectangleShape panel(sf::Vector2f(totalWidth, panelHeight));
+  panel.setPosition(sf::Vector2f(boardCenterX - totalWidth / 2,
+                                 boardCenterY - panelHeight / 2));
+  panel.setFillColor(sf::Color(45, 45, 55, 240));
+  panel.setOutlineColor(sf::Color(100, 100, 120));
+  panel.setOutlineThickness(2.0f);
+  window.draw(panel);
+
+  // Title text
+  sf::Text title(font);
+  title.setString("Promote pawn to:");
+  title.setCharacterSize(18);
+  title.setFillColor(sf::Color::White);
+  sf::FloatRect titleBounds = title.getLocalBounds();
+  title.setPosition(sf::Vector2f(boardCenterX - titleBounds.size.x / 2,
+                                 boardCenterY - panelHeight / 2 + 8));
+  window.draw(title);
+
+  // Determine promotion color
+  PieceColor promoColor =
+      board[game.promotionPos.row][game.promotionPos.col].color;
+
+  // Draw 4 piece option buttons
+  float startX = boardCenterX - (4 * PROMO_BTN_SIZE + 3 * PROMO_SPACING) / 2;
+  float btnY = boardCenterY - panelHeight / 2 + 35;
+
+  for (int i = 0; i < 4; i++) {
+    float btnX = startX + i * (PROMO_BTN_SIZE + PROMO_SPACING);
+
+    // Button background
+    sf::RectangleShape btn(sf::Vector2f(PROMO_BTN_SIZE, PROMO_BTN_SIZE));
+    btn.setPosition(sf::Vector2f(btnX, btnY));
+    btn.setFillColor(sf::Color(70, 70, 85));
+    btn.setOutlineColor(sf::Color(150, 150, 170));
+    btn.setOutlineThickness(1.5f);
+    window.draw(btn);
+
+    // Try drawing piece image
+    if (usingImages) {
+      Piece tempPiece(PROMOTION_CHOICES[i], promoColor);
+      std::string fileName = tempPiece.getImageFileName();
+      if (pieceTextures.find(fileName) != pieceTextures.end()) {
+        sf::Sprite sprite(pieceTextures[fileName]);
+        sf::Vector2u texSize = pieceTextures[fileName].getSize();
+        float scale = (PROMO_BTN_SIZE * 0.8f) / std::max(texSize.x, texSize.y);
+        sprite.setScale(sf::Vector2f(scale, scale));
+        sf::FloatRect sb = sprite.getLocalBounds();
+        sprite.setPosition(
+            sf::Vector2f(btnX + (PROMO_BTN_SIZE - sb.size.x * scale) / 2,
+                         btnY + (PROMO_BTN_SIZE - sb.size.y * scale) / 2));
+        window.draw(sprite);
+        continue;
+      }
+    }
+
+    // Fallback: text label
+    sf::Text label(font);
+    label.setString(PROMOTION_LABELS[i]);
+    label.setCharacterSize(36);
+    label.setFillColor(sf::Color::White);
+    sf::FloatRect lb = label.getLocalBounds();
+    label.setPosition(sf::Vector2f(
+        btnX + PROMO_BTN_SIZE / 2 - lb.size.x / 2 - lb.position.x,
+        btnY + PROMO_BTN_SIZE / 2 - lb.size.y / 2 - lb.position.y));
+    window.draw(label);
+  }
+}
+
+// Check if a promotion picker button was clicked, return the chosen PieceType
+// Returns PieceType::NONE if nothing was clicked
+PieceType getPromotionClick(float mouseX, float mouseY) {
+  float boardCenterX = BOARD_OFFSET_X + (TILE_SIZE * BOARD_SIZE) / 2;
+  float boardCenterY = BOARD_OFFSET_Y + (TILE_SIZE * BOARD_SIZE) / 2;
+  float totalWidth = 4 * PROMO_BTN_SIZE + 3 * PROMO_SPACING + 40;
+  float panelHeight = PROMO_BTN_SIZE + 60;
+  float startX = boardCenterX - (4 * PROMO_BTN_SIZE + 3 * PROMO_SPACING) / 2;
+  float btnY = boardCenterY - panelHeight / 2 + 35;
+
+  for (int i = 0; i < 4; i++) {
+    float btnX = startX + i * (PROMO_BTN_SIZE + PROMO_SPACING);
+    if (mouseX >= btnX && mouseX <= btnX + PROMO_BTN_SIZE && mouseY >= btnY &&
+        mouseY <= btnY + PROMO_BTN_SIZE) {
+      return PROMOTION_CHOICES[i];
+    }
+  }
+  return PieceType::NONE;
+}
+
 // ---------------------------------------------
 // Section: Main Loop (events, updates, drawing)
 // ---------------------------------------------
@@ -880,6 +1024,15 @@ int main() {
           float mouseX = static_cast<float>(mousePress->position.x);
           float mouseY = static_cast<float>(mousePress->position.y);
 
+          // Handle promotion picker clicks first
+          if (game.waitingForPromotion) {
+            PieceType choice = getPromotionClick(mouseX, mouseY);
+            if (choice != PieceType::NONE) {
+              game.completePromotion(choice);
+            }
+            continue; // Block all other clicks during promotion
+          }
+
           // Check if restart button clicked
           if (restartButton.getGlobalBounds().contains(
                   sf::Vector2f(mouseX, mouseY))) {
@@ -924,6 +1077,7 @@ int main() {
     drawLegalMoves(window, game.legalMoves);
     drawPieces(window, font);
     drawSidebar(window, font, game, restartButton, exitButton);
+    drawPromotionPicker(window, font, game);
 
     window.display();
   }
