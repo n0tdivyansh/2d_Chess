@@ -108,18 +108,18 @@ chess.exe
 
 Or simply double-click the `chess.exe` file.
 
-## Optional: Adding Custom Piece Images
+## Piece Images
 
-The game supports custom PNG images for chess pieces. If images are not found, it automatically falls back to text mode (letters K, Q, R, B, N, P).
+The game comes with chess piece PNG images in `assets/pieces/`. If images are not found, it automatically falls back to text mode (letters K, Q, R, B, N, P). You can replace the included images with your own custom ones.
 
-### Image Setup
+### Replacing Piece Images
 
-1. Create the assets directory (already included):
-   ```
-   assets/pieces/
-   ```
+To use your own images, place PNG files in the existing directory:
+```
+assets/pieces/
+```
 
-2. Add PNG images with these exact names:
+Use these exact file names:
    - `white_king.png`
    - `white_queen.png`
    - `white_rook.png`
@@ -172,19 +172,20 @@ The game supports custom PNG images for chess pieces. If images are not found, i
 - **Language**: C++17
 - **Graphics Library**: SFML 3.x
 - **Architecture**: Single-file implementation
-- **Window Size**: 890x740 pixels
+- **Window Size**: 990x740 pixels
 - **Board Size**: 8×8 tiles (640x640 pixels)
 - **Tile Size**: 80x80 pixels
 
 ## Project Structure
 
 ```
-yashu/
+2d_Chess/
 ├── main.cpp              # Complete single-file game implementation
 ├── chess                 # Compiled executable
 ├── assets/
-│   └── pieces           # Directory for optional chess piece images
-└── README.md            # This file
+│   └── pieces/          # Chess piece PNG images (included)
+├── .gitignore            # Git ignore rules
+└── README.md             # This file
 ```
 
 ## Troubleshooting
@@ -193,7 +194,6 @@ yashu/
 - Make sure SFML is installed on your system
 - **Linux**: `sudo pacman -S sfml` (Arch) or `sudo apt-get install libsfml-dev` (Ubuntu)
 - **Windows**: Install via vcpkg, download from SFML website, or use MSYS2
-- VS Code users: The `.vscode/c_cpp_properties.json` file should configure IntelliSense automatically
 
 ### "Failed to load font"
 - The game tries multiple font paths automatically

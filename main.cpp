@@ -781,16 +781,38 @@ int main() {
     );
     window.setFramerateLimit(60);
     
-    // Load font
+    // Load font - try multiple paths for cross-platform support
     sf::Font font;
-    if (!font.openFromFile("C:/Windows/Fonts/arial.ttf")) {
-        // Try alternative Windows font paths
-        if (!font.openFromFile("C:/Windows/Fonts/calibri.ttf")) {
-            if (!font.openFromFile("C:/Windows/Fonts/segoeui.ttf")) {
-                std::cout << "Error: Could not load any system font\n";
-                return -1;
-            }
+    bool fontLoaded = false;
+    std::vector<std::string> fontPaths = {
+        // Linux fonts
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+        "/usr/local/share/fonts/truetype/DejaVuSans.ttf",
+        // macOS fonts
+        "/System/Library/Fonts/Helvetica.ttc",
+        "/System/Library/Fonts/SFNSText.ttf",
+        // Windows fonts
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/calibri.ttf",
+        "C:/Windows/Fonts/segoeui.ttf"
+    };
+    for (const std::string& path : fontPaths) {
+        if (font.openFromFile(path)) {
+            fontLoaded = true;
+            std::cout << "Loaded font: " << path << "\n";
+            break;
         }
+    }
+    if (!fontLoaded) {
+        std::cout << "Error: Could not load any system font\n";
+        return -1;
     }
     
     // Try to load piece images (fallback to text if not available)
